@@ -1,0 +1,3 @@
+# 배포 사이트(GitHub Pages)에 올리지 않을 내부 문서/자산
+/store_assets/
+/*.md

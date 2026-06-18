@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="theme-color" content="#1E2761" />
+<meta name="format-detection" content="telephone=no" />
+
+<!-- PWA / 홈화면 설치 -->
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icons/icon-192.png" />
+<!-- iOS(아이폰) 홈화면 추가용 -->
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="근거자료검색" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+
+<title>근거자료 검색</title>
+<style>
+  :root { --navy: #1E2761; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: rgba(30,39,97,0.18); }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Segoe UI", sans-serif;
+    background: #eef1f6; color: #0f172a;
+    min-height: 100vh;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 상단 앱 바 (sticky) */
+  .app-bar {
+    position: sticky; top: 0; z-index: 50;
+    background: var(--navy); color: #fff;
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+    display: flex; align-items: baseline; gap: 8px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  }
+  .app-bar .ttl { font-size: 16px; font-weight: 700; letter-spacing: -.3px; }
+  .app-bar .sub { font-size: 11px; color: #cad6f5; }
+  .app-bar .ver { margin-left: auto; font-size: 10px; color: #93a3cf; }
+
+  #panelRefSearch { background: #fff; }
+
+  /* 초기 로딩 표시 (스크립트 로드 후 검색 UI로 교체됨) */
+  .boot {
+    padding: 48px 20px; text-align: center; color: #64748b; font-size: 14px; line-height: 1.7;
+  }
+  .boot .spin {
+    width: 26px; height: 26px; margin: 0 auto 14px;
+    border: 3px solid #cbd5e1; border-top-color: var(--navy); border-radius: 50%;
+    animation: bspin .8s linear infinite;
+  }
+  @keyframes bspin { to { transform: rotate(360deg); } }
+
+  /* ===== 모바일 반응형 오버라이드 (패치 CSS는 PC 2단 기준이라 좁은 화면에서 1단으로) ===== */
+  @media (max-width: 860px) {
+    #panelRefSearch { padding: 12px 12px 28px !important; }
+    #panelRefSearch .rs-body {
+      grid-template-columns: 1fr !important;   /* 좌우 2단 → 세로 1단 */
+      min-height: auto !important;
+      gap: 10px !important;
+    }
+    #panelRefSearch .rs-list { max-height: 44vh !important; }   /* 목록은 자체 스크롤 */
+    #panelRefSearch .rs-detail { max-height: none !important; } /* 본문은 페이지 흐름대로 */
+    #panelRefSearch .rs-search input,
+    #panelRefSearch #rsQuery { font-size: 16px !important; }    /* iOS 입력 시 자동 확대 방지 */
+    #panelRefSearch .rs-image-thumb img { width: 110px !important; height: 158px !important; }
+  }
+  @media (max-width: 420px) {
+    #panelRefSearch .rs-detail .rs-segment { font-size: 13px !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-bar">
+  <span class="ttl">📚 근거자료 검색</span>
+  <span class="sub">법령·KCS·KDS·NHCS·KOSHA</span>
+  <span class="ver">v1.0</span>
+</div>
+
+<!-- 검색 기능이 이 안에 렌더링됨 (refsearch_patch.js / window.initRefSearchTab) -->
+<div id="panelRefSearch">
+  <div class="boot" id="bootMsg">
+    <div class="spin"></div>
+    근거자료 데이터를 불러오는 중입니다…<br>
+    <span style="font-size:12px;color:#94a3b8">최초 1회는 약 40MB를 읽어 다소 걸릴 수 있어요</span>
+  </div>
+</div>
+
+<script>
+  /* 경량판: 근거자료 본문/그림 이미지(refsearch_pdf_pages·refsearch_hwp_images 폴더)는
+     모바일 앱에 포함하지 않았습니다. 깨진 이미지 대신 안내 박스를 표시. (img error는 capture로) */
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (!t || t.tagName !== 'IMG') return;
+    var src = t.getAttribute('src') || '';
+    if (!/data\/refsearch_(pdf_pages|hwp_images)\//.test(src)) return;
+    t.style.display = 'none';
+    var wrap = t.closest ? t.closest('.rs-image-thumb') : null;
+    if (wrap && !wrap.querySelector('.rs-noimg')) {
+      var ph = document.createElement('div');
+      ph.className = 'rs-noimg';
+      ph.textContent = '📄 미리보기 없음';
+      ph.style.cssText = 'display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px;color:#8a93a6;background:#eef1f6;border:1px dashed #c3cad6;border-radius:4px;width:110px;height:158px;box-sizing:border-box;padding:6px;';
+      wrap.appendChild(ph);
+    }
+  }, true);
+</script>
+
+<!-- 검색 데이터 (각 파일이 window.REFSEARCH_REGISTRY / REFSEARCH_*_IMAGES 에 자가 등록) -->
+<script src="data/refsearch_law.js"></script>
+<script src="data/refsearch_kosha.js"></script>
+<script src="data/refsearch_kcs.js"></script>
+<script src="data/refsearch_kds.js"></script>
+<script src="data/refsearch_nhcs.js"></script>
+<script src="data/refsearch_pdf_images.js" onerror="console.warn('pdf_images 인덱스 없음')"></script>
+<script src="data/refsearch_hwp_images.js" onerror="console.warn('hwp_images 인덱스 없음')"></script>
+<!-- 검색 UI/로직 -->
+<script src="data/refsearch_patch.js"></script>
+
+<script>
+  /* 모든 데이터/패치가 로드된 뒤 검색 탭 초기화 */
+  (function () {
+    function boot() {
+      if (typeof window.initRefSearchTab === 'function') {
+        try { window.initRefSearchTab(); }
+        catch (err) {
+          document.getElementById('panelRefSearch').innerHTML =
+            '<div class="boot">초기화 오류: ' + (err && err.message ? err.message : err) + '</div>';
+        }
+      } else {
+        document.getElementById('panelRefSearch').innerHTML =
+          '<div class="boot">검색 모듈을 불러오지 못했습니다. data 폴더가 함께 있는지 확인하세요.</div>';
+      }
+    }
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', boot);
+    } else {
+      boot();
+    }
+
+    /* 서비스워커 등록 (오프라인 캐시) — https:// 또는 localhost 에서만 동작.
+       file:// 로 그냥 열면 등록은 건너뛰지만 앱은 정상 작동(설치/오프라인은 호스팅 필요). */
+    if ('serviceWorker' in navigator &&
+        (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function (e) {
+          console.warn('서비스워커 등록 실패:', e);
+        });
+      });
+    }
+  })();
+</script>
+</body>
+</html>
